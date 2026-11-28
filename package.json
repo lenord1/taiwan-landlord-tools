@@ -1,0 +1,44 @@
+{
+  "name": "taiwan-landlord-tools",
+  "version": "0.2.0",
+  "description": "台灣房東出租方案試算核心 / Taiwan landlord rental-scheme calculator: income tax and annual net cash flow for ordinary letting, 公益出租人, private 包租代管, and social-housing 包租包管／代租代管, with a versioned legal-source registry.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.mjs",
+  "types": "src/index.ts",
+  "files": [
+    "dist",
+    "src",
+    "skills",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --format=esm --platform=neutral --outfile=dist/index.mjs && esbuild src/index.ts --bundle --format=esm --platform=neutral --outfile=skills/taiwan-landlord-calculator/scripts/core.mjs",
+    "test": "tsx --test tests/*.test.ts && node scripts/check-dist.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "taiwan",
+    "landlord",
+    "rental",
+    "tax",
+    "social-housing",
+    "包租代管",
+    "社會住宅",
+    "綜所稅",
+    "agent-skills"
+  ],
+  "homepage": "https://www.ansure.tw/tools/net-income-calculator",
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.0",
+    "@types/node": "^20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "(待建立公開倉庫後填入)"
+  }
+}
