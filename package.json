@@ -39,6 +39,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "(待建立公開倉庫後填入)"
+    "url": "git+https://github.com/lenord1/taiwan-landlord-tools.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lenord1/taiwan-landlord-tools/issues"
   }
 }
