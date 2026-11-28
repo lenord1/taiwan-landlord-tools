@@ -4,7 +4,7 @@
 // 本檔同步輸出到開源專案 taiwan-landlord-tools（scripts/export-oss.mjs）。
 
 /** 法規資料版本：任何法規數字或來源變動時更新（YYYY.MM.DD-序號），並記入 CHANGELOG */
-export const LEGAL_DATA_VERSION = "2026.11.28-2";
+export const LEGAL_DATA_VERSION = "2026.11.28-3";
 export const LEGAL_DATA_CHECKED_ON = "2026-11-28";
 
 export type LegalSource = {
@@ -191,6 +191,31 @@ export const LEGAL_SOURCES: LegalSource[] = [
     confirmed: false,
     exceptions: "國土署頁面需 JavaScript，本次無法讀取內容；要點條文改以臺北市都發局轉載之 114.8.27 發布版 PDF 核對。",
     summary: "內政部版執行要點（114.8.27 發布生效）。",
+  },
+  {
+    id: "tpe-operators-2026",
+    law: "臺北市政府都市發展局 最新消息：本府社會住宅包租代管第5期計畫業者為何？",
+    article: "業者名單（2026-05-29）",
+    url: "https://leasing-and-management.udd.gov.taipei/news/70",
+    effectiveFrom: "2026-05-29",
+    phase: "5",
+    cities: ["tpe"],
+    checkedOn: "2026-11-28",
+    confirmed: true,
+    exceptions: "臺北市分兩類：市府自辦（3 家租屋服務事業）與國家住宅及都市更新中心委託臺北市租賃公會辦理（12 家）。透過後者加入者逕洽住都中心，適用中央版。安收客合作之簽約業者列於後者；新北市案件適用版本尚未確認。",
+    summary: "臺北市第 5 期業者分市府自辦與住都中心委託兩類；後者屬中央版。",
+  },
+  {
+    id: "one-address-no-sublet",
+    law: "國家住宅及都市更新中心社會住宅包租代管（中央版）第三期至第五期計畫執行要點",
+    article: "第九點第三款第 3 目",
+    url: "https://www.hurc.org.tw/hurc/docDetail?doc_id=1275&pid=81&uid=132",
+    phase: "3–5",
+    cities: ["all"],
+    checkedOn: "2026-11-28",
+    confirmed: true,
+    exceptions: "內政部版要點同旨（國土署頁面本次無法讀取，以中央版原文為據）。合法獨立門牌套房仍可依資格評估。",
+    summary: "應以一門牌為一租賃住宅出租，不得分租；分租套房不適用社宅包租代管。",
   },
 ];
 

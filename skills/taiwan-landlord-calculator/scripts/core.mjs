@@ -116,7 +116,7 @@ function incrementalIncomeTax(baseNetIncome, rentalIncome, brackets = BRACKETS_2
 }
 
 // src/compare.ts
-var CORE_VERSION = "0.2.0";
+var CORE_VERSION = "0.3.0";
 var SCHEME_IDS = ["general", "publicLandlord", "civilAgent", "socialMaster", "socialAgent"];
 var SCHEME_NAME = {
   general: "\u4E00\u822C\u81EA\u884C\u51FA\u79DF",
@@ -135,7 +135,17 @@ var TAX_RULES = {
   social: { exempt: 15e3, costRate: 0.6 }
   // housing-act-23
 };
-var defaultPlan = (city) => city === "tpe" ? "tpe-local" : "ntpc-local";
+var PLAN_NAME = {
+  central: "\u4E2D\u592E\u7248\uFF08\u570B\u5BB6\u4F4F\u5B85\u53CA\u90FD\u5E02\u66F4\u65B0\u4E2D\u5FC3\uFF09",
+  "tpe-local": "\u81FA\u5317\u5E02\u5730\u65B9\u7248",
+  "ntpc-local": "\u65B0\u5317\u5E02\u5730\u65B9\u7248",
+  unconfirmed: "\u5C1A\u672A\u78BA\u8A8D"
+};
+var PLANS_FOR_CITY = {
+  tpe: ["unconfirmed", "central", "tpe-local"],
+  ntpc: ["unconfirmed", "central", "ntpc-local"]
+};
+var SUPPORTED_INCOME_YEARS = Object.keys(BRACKETS_BY_INCOME_YEAR).map(Number);
 function repairCap(scheme, phase, tenant) {
   if (phase !== 5) return 1e4;
   const master = scheme === "socialMaster";
@@ -147,7 +157,9 @@ var TPE_ELDER_BONUS = 1500;
 var REPAIR_MAX_YEARS = 3;
 var INSURANCE_CAP = 3500;
 function agentInsuranceStatus(plan) {
-  return plan === "central" ? "eligible" : plan === "tpe-local" ? "not-eligible" : "pending";
+  if (plan === "central") return "eligible";
+  if (plan === "tpe-local") return "not-eligible";
+  return "pending";
 }
 function notaryCap(phase, leaseYears) {
   if (phase !== 5) return 4500;
@@ -156,52 +168,107 @@ function notaryCap(phase, leaseYears) {
   return 13500;
 }
 var NOTARY_3Y_CAP = 13500;
-function num(v, max = 1e10) {
-  const n = typeof v === "string" ? v.trim() === "" ? 0 : Number(v) : Number(v);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.min(n, max);
-}
-var int = (v, lo, hi, dflt) => {
-  if (v === void 0 || v === null) return dflt;
-  const n = Math.floor(num(v, hi));
-  return Math.max(lo, Math.min(hi, n));
-};
-function validateCompareInput(input) {
-  const errs = [];
-  const isBad = (v) => {
-    if (v === void 0 || v === null) return false;
-    if (typeof v === "string" && v.trim() === "") return false;
-    const n = Number(v);
-    return !Number.isFinite(n) || n < 0;
-  };
-  const chk = (label, v, max) => {
-    if (isBad(v)) errs.push(`${label} \u5FC5\u9808\u662F 0 \u4EE5\u4E0A\u7684\u6578\u5B57`);
-    else if (max !== void 0 && v !== void 0 && v !== null && Number(v) > max) errs.push(`${label} \u4E0D\u5F97\u8D85\u904E ${max.toLocaleString("en-US")}`);
-  };
-  if (input.city !== "tpe" && input.city !== "ntpc") errs.push("city \u5FC5\u9808\u662F tpe \u6216 ntpc");
-  if (input.mode !== "simple" && input.mode !== "advanced") errs.push("mode \u5FC5\u9808\u662F simple \u6216 advanced");
-  chk("\u908A\u969B\u7A05\u7387", input.marginalRate, 0.4);
-  chk("\u7D9C\u5408\u6240\u5F97\u6DE8\u984D", input.baseNetIncome, 1e9);
-  chk("\u4FEE\u7E55\u8CBB", input.repair, 1e7);
-  chk("\u4FDD\u96AA\u8CBB", input.insurance, 1e7);
-  chk("\u516C\u8B49\u8CBB", input.notaryPaidThisYear ?? input.notaryPaidByLandlord, 1e7);
-  chk("\u5DF2\u7533\u9818\u516C\u8B49\u88DC\u52A9", input.notaryPriorClaimed, NOTARY_3Y_CAP);
-  if (!input.schemes || !Object.keys(input.schemes).length) errs.push("\u81F3\u5C11\u8981\u6709\u4E00\u500B\u65B9\u6848");
-  for (const [id, s] of Object.entries(input.schemes ?? {})) {
-    if (!s) continue;
-    const n = SCHEME_NAME[id] ?? id;
-    chk(`${n} \u6708\u79DF\u91D1`, s.monthlyRent, 1e6);
-    chk(`${n} \u8A55\u5B9A\u5E02\u5834\u79DF\u91D1`, s.assessedRent, 1e6);
-    chk(`${n} \u8D77\u79DF\u6708\u4EFD`, s.startMonth, 12);
-    chk(`${n} \u7A7A\u7F6E\u6708\u6578`, s.vacancyMonths, 12);
-    chk(`${n} \u6B20\u79DF\u6708\u6578`, s.arrearsMonths, 12);
-    chk(`${n} \u7BA1\u7406\u8CBB\u7387`, s.mgmtFeePct, 100);
-    chk(`${n} \u4EF2\u4ECB\u8CBB`, s.brokerFee, 1e7);
-    chk(`${n} \u5176\u4ED6\u6210\u672C`, s.otherCost, 1e7);
-    chk(`${n} \u623F\u5C4B\u7A05\u5730\u50F9\u7A05`, s.propertyTax, 1e7);
-    if (s.startMonth !== void 0 && Number(s.startMonth) < 1) errs.push(`${n} \u8D77\u79DF\u6708\u4EFD\u5FC5\u9808\u662F 1\u201312`);
+var CompareInputError = class extends Error {
+  constructor(errors) {
+    super(errors.join("\uFF1B"));
+    this.name = "CompareInputError";
+    this.errors = errors;
   }
-  return errs;
+};
+var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isNum = (v) => typeof v === "number" && Number.isFinite(v);
+var INPUT_KEYS = /* @__PURE__ */ new Set(["city", "mode", "taxpayer", "incomeYear", "marginalRate", "baseNetIncome", "unitType", "planVersion", "phase", "tenantType", "tpeElderBonus", "contractYear", "repair", "insurance", "notaryPaidThisYear", "notaryLeaseYears", "notaryPriorClaimed", "schemes"]);
+var SCHEME_KEYS = /* @__PURE__ */ new Set(["monthlyRent", "contractSigned", "assessedRent", "startMonth", "vacancyMonths", "arrearsMonths", "mgmtFeePct", "brokerFee", "otherCost", "propertyTax", "leaseOneYearPlus", "tenantHasRentSubsidy"]);
+function validateCompareInput(raw) {
+  const e = [];
+  if (!isObj(raw)) return ["\u8F38\u5165\u5FC5\u9808\u662F\u7269\u4EF6"];
+  const x = raw;
+  for (const k of Object.keys(x)) if (!INPUT_KEYS.has(k)) e.push(`\u4E0D\u652F\u63F4\u7684\u6B04\u4F4D\uFF1A${k}`);
+  const enumChk = (k, allowed, required = false) => {
+    if (x[k] === void 0) {
+      if (required) e.push(`\u7F3A\u5C11\u5FC5\u586B\u6B04\u4F4D\uFF1A${k}`);
+      return;
+    }
+    if (!allowed.includes(x[k])) e.push(`${k} \u5FC5\u9808\u662F ${allowed.join("\uFF0F")}`);
+  };
+  const numChk = (obj, k, label, min, max, opts = {}) => {
+    const v = obj[k];
+    if (v === void 0) {
+      if (opts.required) e.push(`\u7F3A\u5C11\u5FC5\u586B\u6B04\u4F4D\uFF1A${label}`);
+      return;
+    }
+    if (!isNum(v)) return void e.push(`${label} \u5FC5\u9808\u662F\u6709\u9650\u6578\u5B57`);
+    const n = v;
+    if (opts.int && !Number.isInteger(n)) e.push(`${label} \u5FC5\u9808\u662F\u6574\u6578`);
+    if (n < min || n > max) e.push(`${label} \u5FC5\u9808\u4ECB\u65BC ${min.toLocaleString("en-US")}\u2013${max.toLocaleString("en-US")}`);
+  };
+  const boolChk = (obj, k, label) => {
+    if (obj[k] !== void 0 && typeof obj[k] !== "boolean") e.push(`${label} \u5FC5\u9808\u662F true\uFF0Ffalse`);
+  };
+  enumChk("city", ["tpe", "ntpc"], true);
+  enumChk("mode", ["simple", "advanced"], true);
+  enumChk("taxpayer", ["individual", "corporate"]);
+  enumChk("unitType", ["whole", "legalSuite", "subletRoom"]);
+  enumChk("planVersion", ["central", "tpe-local", "ntpc-local", "unconfirmed"]);
+  enumChk("phase", [3, 4, 5]);
+  enumChk("tenantType", ["general", "weak", "relocation"]);
+  boolChk(x, "tpeElderBonus", "tpeElderBonus");
+  if (x.incomeYear !== void 0 && !SUPPORTED_INCOME_YEARS.includes(x.incomeYear))
+    e.push(`\u6240\u5F97\u5E74\u5EA6 ${String(x.incomeYear)} \u5C1A\u672A\u767B\u9304\u8AB2\u7A05\u7D1A\u8DDD\uFF0C\u652F\u63F4\uFF1A${SUPPORTED_INCOME_YEARS.join("\u3001")}`);
+  if (x.mode === "simple") numChk(x, "marginalRate", "\u908A\u969B\u7A05\u7387 marginalRate", 0, 0.4, { required: true });
+  else numChk(x, "marginalRate", "\u908A\u969B\u7A05\u7387 marginalRate", 0, 0.4);
+  if (x.mode === "advanced") numChk(x, "baseNetIncome", "\u7D9C\u5408\u6240\u5F97\u6DE8\u984D baseNetIncome", 0, 1e9, { required: true });
+  else numChk(x, "baseNetIncome", "\u7D9C\u5408\u6240\u5F97\u6DE8\u984D baseNetIncome", 0, 1e9);
+  numChk(x, "contractYear", "\u5951\u7D04\u7B2C\u5E7E\u5E74 contractYear", 1, 50, { int: true });
+  numChk(x, "repair", "\u4FEE\u7E55\u8CBB", 0, 1e7);
+  numChk(x, "insurance", "\u4FDD\u96AA\u8CBB", 0, 1e7);
+  numChk(x, "notaryPaidThisYear", "\u516C\u8B49\u8CBB", 0, 1e7);
+  numChk(x, "notaryLeaseYears", "\u516C\u8B49\u5951\u7D04\u5E74\u9650 notaryLeaseYears", 1, 3, { int: true });
+  numChk(x, "notaryPriorClaimed", "\u5DF2\u7533\u9818\u516C\u8B49\u88DC\u52A9", 0, NOTARY_3Y_CAP);
+  const city = x.city;
+  const plan = x.planVersion;
+  if ((city === "tpe" || city === "ntpc") && plan && !PLANS_FOR_CITY[city].includes(plan))
+    e.push(`${city === "tpe" ? "\u81FA\u5317\u5E02" : "\u65B0\u5317\u5E02"}\u4E0D\u53EF\u9078\u64C7\u300C${PLAN_NAME[plan]}\u300D`);
+  if (x.tpeElderBonus === true && city !== "tpe") e.push("tpeElderBonus \u50C5\u9069\u7528\u81FA\u5317\u5E02");
+  if (x.tpeElderBonus === true && plan !== "tpe-local") e.push("\u9577\u8005\u4FEE\u7E55\u52A0\u78BC\u50C5\u9069\u7528\u81FA\u5317\u5E02\u5730\u65B9\u7248");
+  if (!isObj(x.schemes)) e.push("\u7F3A\u5C11\u5FC5\u586B\u6B04\u4F4D\uFF1Aschemes");
+  else {
+    const keys = Object.keys(x.schemes);
+    if (!keys.length) e.push("schemes \u81F3\u5C11\u8981\u6709\u4E00\u500B\u65B9\u6848");
+    for (const id of keys) {
+      if (!SCHEME_IDS.includes(id)) {
+        e.push(`\u4E0D\u5B58\u5728\u7684\u65B9\u6848\uFF1A${id}`);
+        continue;
+      }
+      const s = x.schemes[id];
+      const n = SCHEME_NAME[id];
+      if (!isObj(s)) {
+        e.push(`${n} \u5FC5\u9808\u662F\u7269\u4EF6`);
+        continue;
+      }
+      for (const k of Object.keys(s)) if (!SCHEME_KEYS.has(k)) e.push(`${n} \u4E0D\u652F\u63F4\u7684\u6B04\u4F4D\uFF1A${k}`);
+      numChk(s, "monthlyRent", `${n} \u6708\u79DF\u91D1 monthlyRent`, 0, 1e6, { required: true });
+      numChk(s, "assessedRent", `${n} \u8A55\u5B9A\u5E02\u5834\u79DF\u91D1`, 0, 1e6);
+      numChk(s, "startMonth", `${n} \u8D77\u79DF\u6708\u4EFD`, 1, 12, { int: true });
+      numChk(s, "vacancyMonths", `${n} \u7A7A\u7F6E\u6708\u6578`, 0, 12, { int: true });
+      numChk(s, "arrearsMonths", `${n} \u6B20\u79DF\u6708\u6578`, 0, 12, { int: true });
+      numChk(s, "mgmtFeePct", `${n} \u7BA1\u7406\u8CBB\u7387`, 0, 100);
+      numChk(s, "brokerFee", `${n} \u4EF2\u4ECB\u8CBB`, 0, 1e7);
+      numChk(s, "otherCost", `${n} \u5176\u4ED6\u6210\u672C`, 0, 1e7);
+      numChk(s, "propertyTax", `${n} \u623F\u5C4B\u7A05\u5730\u50F9\u7A05`, 0, 1e7);
+      boolChk(s, "contractSigned", `${n} contractSigned`);
+      boolChk(s, "leaseOneYearPlus", `${n} leaseOneYearPlus`);
+      boolChk(s, "tenantHasRentSubsidy", `${n} tenantHasRentSubsidy`);
+      const start = isNum(s.startMonth) ? s.startMonth : 1;
+      const lost = (isNum(s.vacancyMonths) ? s.vacancyMonths : 0) + (isNum(s.arrearsMonths) ? s.arrearsMonths : 0);
+      if (lost > 13 - start) e.push(`${n} \u7A7A\u7F6E\u52A0\u6B20\u79DF\u6708\u6578\uFF08${lost}\uFF09\u8D85\u904E\u672C\u5E74\u5EA6\u5951\u7D04\u6708\u6578\uFF08${13 - start}\uFF09`);
+    }
+  }
+  return e;
+}
+function assertValid(input) {
+  const errs = validateCompareInput(input);
+  if (errs.length) throw new CompareInputError(errs);
 }
 function civilIncentiveMonths(incomeYear, startMonth, months) {
   if (incomeYear <= 2027) return months;
@@ -226,43 +293,47 @@ function perMonthTaxable(id, R, civilIncentive) {
   }
 }
 function taxableRental(id, monthlyRent, collectedMonths, civilEligible = true, civilMonths) {
-  const R = num(monthlyRent);
-  const m = int(collectedMonths, 0, 12, 0);
-  if (id !== "civilAgent") return Math.round(perMonthTaxable(id, R, false) * m);
-  const inc = civilEligible ? Math.min(m, civilMonths ?? m) : 0;
-  return Math.round(perMonthTaxable(id, R, true) * inc + perMonthTaxable(id, R, false) * (m - inc));
+  if (!isNum(monthlyRent) || monthlyRent < 0) throw new CompareInputError(["monthlyRent \u5FC5\u9808\u662F 0 \u4EE5\u4E0A\u7684\u6709\u9650\u6578\u5B57"]);
+  if (!Number.isInteger(collectedMonths) || collectedMonths < 0 || collectedMonths > 12) throw new CompareInputError(["collectedMonths \u5FC5\u9808\u662F 0\u201312 \u7684\u6574\u6578"]);
+  if (id !== "civilAgent") return Math.round(perMonthTaxable(id, monthlyRent, false) * collectedMonths);
+  const inc = civilEligible ? Math.min(collectedMonths, civilMonths ?? collectedMonths) : 0;
+  return Math.round(perMonthTaxable(id, monthlyRent, true) * inc + perMonthTaxable(id, monthlyRent, false) * (collectedMonths - inc));
 }
 function compareSchemes(input) {
-  const city = input.city === "tpe" ? "tpe" : "ntpc";
-  const plan = input.planVersion ?? defaultPlan(city);
-  const phase = input.phase === 3 || input.phase === 4 ? input.phase : 5;
+  assertValid(input);
+  const city = input.city;
+  const plan = input.planVersion ?? "unconfirmed";
+  const phase = input.phase ?? 5;
   const tenant = input.tenantType ?? "general";
-  const year = int(input.contractYear, 1, 50, 1);
-  const repairActual = num(input.repair);
-  const insActual = num(input.insurance);
-  const notaryActual = num(input.notaryPaidThisYear ?? input.notaryPaidByLandlord ?? 0);
-  const notaryLease = Math.max(1, num(input.notaryLeaseYears ?? input.leaseYears ?? 1, 3));
-  const notaryPrior = num(input.notaryPriorClaimed ?? 0, NOTARY_3Y_CAP);
+  const year = input.contractYear ?? 1;
+  const repairActual = input.repair ?? 0;
+  const insActual = input.insurance ?? 0;
+  const notaryActual = input.notaryPaidThisYear ?? 0;
+  const notaryLease = input.notaryLeaseYears ?? 1;
+  const notaryPrior = input.notaryPriorClaimed ?? 0;
   const incomeYear = input.incomeYear ?? 2026;
   const brackets = BRACKETS_BY_INCOME_YEAR[incomeYear];
-  const rate = Math.min(num(input.marginalRate ?? 0, 0.4), 0.4);
-  const baseNet = num(input.baseNetIncome ?? 0);
+  const rate = input.marginalRate ?? 0;
+  const baseNet = input.baseNetIncome ?? 0;
   const corporate = input.taxpayer === "corporate";
   return SCHEME_IDS.filter((id) => input.schemes[id]).map((id) => {
     const s = input.schemes[id];
-    const R = num(s.monthlyRent, 1e6);
-    const start = int(s.startMonth, 1, 12, 1);
-    const contractMonths = 13 - start;
+    const R = s.monthlyRent;
+    const signed = s.contractSigned !== false;
+    const start = s.startMonth ?? 1;
+    const contractMonths = signed ? 13 - start : 0;
     const master = id === "socialMaster";
-    const lostM = master ? 0 : Math.min(contractMonths, int(s.vacancyMonths, 0, 12, 0) + int(s.arrearsMonths, 0, 12, 0));
+    const lostM = master || !signed ? 0 : (s.vacancyMonths ?? 0) + (s.arrearsMonths ?? 0);
     const collected = contractMonths - lostM;
     const reasons = [];
+    const assumptions = [];
     const pendingItems = [];
     let applicable = true;
     if (corporate) {
       applicable = false;
       reasons.push("\u6CD5\u4EBA\u623F\u6771\u9069\u7528\u71DF\u5229\u4E8B\u696D\u6240\u5F97\u7A05\uFF0C\u4E0D\u9069\u7528\u672C\u5DE5\u5177\u7684\u500B\u4EBA\u7D9C\u6240\u7A05\u516C\u5F0F");
     }
+    if (!signed) reasons.push("\u672C\u5E74\u5EA6\u5951\u7D04\u672A\u6210\u7ACB\uFF1A\u4E0D\u8A08\u79DF\u91D1\u6536\u5165\uFF0C\u4E5F\u4E0D\u5F97\u7533\u8ACB\u88DC\u52A9");
     const social = id === "socialMaster" || id === "socialAgent";
     if (social) {
       const cap = SOCIAL_RENT_CAP[city];
@@ -270,20 +341,25 @@ function compareSchemes(input) {
         applicable = false;
         reasons.push(`\u7C3D\u7D04\u6708\u79DF ${R.toLocaleString("en-US")} \u5143\u8D85\u904E${city === "tpe" ? "\u81FA\u5317\u5E02" : "\u65B0\u5317\u5E02"}\u5E02\u5834\u79DF\u91D1\u4E0A\u9650 ${cap.toLocaleString("en-US")} \u5143`);
       }
-      const assessed = s.assessedRent !== void 0 ? num(s.assessedRent) : null;
-      if (assessed !== null && assessed > 0 && R > assessed) {
+      if (s.assessedRent !== void 0 && s.assessedRent > 0 && R > s.assessedRent) {
         applicable = false;
-        reasons.push(`\u7C3D\u7D04\u6708\u79DF\u9AD8\u65BC\u8A55\u5B9A\u5E02\u5834\u79DF\u91D1 ${assessed.toLocaleString("en-US")} \u5143\uFF08\u7B2C\u5341\u56DB\u9EDE\uFF09`);
+        reasons.push(`\u7C3D\u7D04\u6708\u79DF\u9AD8\u65BC\u8A55\u5B9A\u5E02\u5834\u79DF\u91D1 ${s.assessedRent.toLocaleString("en-US")} \u5143\uFF08\u7B2C\u5341\u56DB\u9EDE\uFF09`);
       }
-      if (assessed !== null && assessed > cap && R <= cap) reasons.push("\u8A55\u5B9A\u5E02\u5834\u79DF\u91D1\u9AD8\u65BC\u4E0A\u9650\uFF0C\u4F46\u7C3D\u7D04\u79DF\u91D1\u5728\u4E0A\u9650\u5167\uFF0C\u4ECD\u53EF\u9069\u7528");
-      if (input.unitType === "legalSuite") pendingItems.push("\u5408\u6CD5\u7368\u7ACB\u5957\u623F\uFF1A\u57F7\u884C\u8981\u9EDE\u672A\u8A2D\u5957\u623F\u5C08\u5C6C\u4E0A\u9650\uFF0C\u5730\u65B9\u8A55\u5B9A\u8207\u9069\u7528\u5F85\u78BA\u8A8D");
-      if (input.unitType === "subletRoom") pendingItems.push("\u5206\u79DF\u5957\u623F\uFF1A\u9808\u7B26\u5408\u5EFA\u7269\u4E3B\u8981\u7528\u9014\u8207\u5730\u65B9\u53D7\u7406\u689D\u4EF6\uFF0C\u8CC7\u683C\u5F85\u78BA\u8A8D");
+      if (s.assessedRent !== void 0 && s.assessedRent > cap && R <= cap) reasons.push("\u8A55\u5B9A\u5E02\u5834\u79DF\u91D1\u9AD8\u65BC\u4E0A\u9650\uFF0C\u4F46\u7C3D\u7D04\u79DF\u91D1\u5728\u4E0A\u9650\u5167\uFF0C\u4ECD\u53EF\u9069\u7528");
+      if (input.unitType === "subletRoom") {
+        applicable = false;
+        reasons.push("\u793E\u5B85\u5305\u79DF\u4EE3\u7BA1\u61C9\u4EE5\u4E00\u9580\u724C\u70BA\u4E00\u79DF\u8CC3\u4F4F\u5B85\u51FA\u79DF\uFF0C\u4E0D\u5F97\u5206\u79DF\uFF08\u4E2D\u592E\u7248\u7B2C\u4E5D\u9EDE\u7B2C\u4E09\u6B3E\uFF09\uFF0C\u5206\u79DF\u5957\u623F\u4E0D\u9069\u7528");
+      }
+      if (input.unitType === "legalSuite") pendingItems.push("\u5408\u6CD5\u7368\u7ACB\u9580\u724C\u5957\u623F\uFF1A\u7121\u5957\u623F\u5C08\u5C6C\u4E0A\u9650\uFF0C\u5730\u65B9\u8A55\u5B9A\u79DF\u91D1\u8207\u53D7\u7406\u689D\u4EF6\u5F85\u78BA\u8A8D");
+      if (plan === "unconfirmed") pendingItems.push("\u8A08\u756B\u7248\u672C\u672A\u78BA\u8A8D\uFF1A\u88DC\u52A9\u4E0D\u5217\u5165\u6DE8\u73FE\u91D1\u6D41");
       if (plan === "ntpc-local") pendingItems.push("\u65B0\u5317\u5E02\u5730\u65B9\u7248\uFF1A\u5B98\u65B9\u9801\u672A\u5340\u5206\u5305\u79DF\uFF0F\u4EE3\u7BA1\u8207\u4E00\u822C\uFF0F\u5F31\u52E2\u88DC\u52A9\uFF0C\u63A1\u5167\u653F\u90E8\u57F7\u884C\u8981\u9EDE\u6578\u5B57");
-      if (master && (num(s.vacancyMonths) > 0 || num(s.arrearsMonths) > 0)) reasons.push("\u5305\u79DF\u6848\u7531\u696D\u8005\u6309\u5305\u79DF\u5951\u7D04\u4ED8\u79DF\uFF0C\u623F\u5BA2\u7A7A\u7F6E\u6216\u6B20\u79DF\u4E0D\u6E1B\u5C11\u623F\u6771\u6536\u5165");
+      if (master && ((s.vacancyMonths ?? 0) > 0 || (s.arrearsMonths ?? 0) > 0)) reasons.push("\u5305\u79DF\u6848\u7531\u696D\u8005\u6309\u5305\u79DF\u5951\u7D04\u4ED8\u79DF\uFF0C\u623F\u5BA2\u7A7A\u7F6E\u6216\u6B20\u79DF\u4E0D\u6E1B\u5C11\u623F\u6771\u6536\u5165");
     }
-    if (id === "publicLandlord" && s.tenantHasRentSubsidy === false) {
-      applicable = false;
-      reasons.push("\u623F\u5BA2\u672A\u4EAB\u79DF\u91D1\u88DC\u8CBC\uFF0C\u4E0D\u7B26\u4F4F\u5B85\u6CD5\u7B2C 15 \u689D\u516C\u76CA\u51FA\u79DF\u4EBA\u8981\u4EF6");
+    if (id === "publicLandlord") {
+      if (s.tenantHasRentSubsidy === false) {
+        applicable = false;
+        reasons.push("\u623F\u5BA2\u672A\u4EAB\u79DF\u91D1\u88DC\u8CBC\uFF0C\u4E0D\u7B26\u4F4F\u5B85\u6CD5\u7B2C 15 \u689D\u516C\u76CA\u51FA\u79DF\u4EBA\u8981\u4EF6");
+      } else if (s.tenantHasRentSubsidy === void 0) assumptions.push("\u5047\u8A2D\u623F\u5BA2\u4EAB\u6709\u79DF\u91D1\u88DC\u8CBC\u4E14\u623F\u6771\u7D93\u8A8D\u5B9A\u70BA\u516C\u76CA\u51FA\u79DF\u4EBA");
     }
     let civilEligible = true;
     let incentiveMonths = social || id === "publicLandlord" ? collected : 0;
@@ -291,25 +367,28 @@ function compareSchemes(input) {
       if (s.leaseOneYearPlus === false) {
         civilEligible = false;
         reasons.push("\u5951\u7D04\u672A\u7D04\u5B9A\u5C45\u4F4F\u4F7F\u7528\u4E00\u5E74\u4EE5\u4E0A\uFF0C\u4E0D\u9069\u7528\u79DF\u8CC3\u689D\u4F8B\u7B2C 17 \u689D\uFF0C\u6539\u4EE5\u4E00\u822C 43% \u8A08\u7B97");
-      }
+      } else if (s.leaseOneYearPlus === void 0) assumptions.push("\u5047\u8A2D\u59D4\u8A17\u5408\u683C\u696D\u8005\u4E14\u5951\u7D04\u7D04\u5B9A\u5C45\u4F4F\u4F7F\u7528\u4E00\u5E74\u4EE5\u4E0A\uFF08\u7B2C 17 \u689D\u8981\u4EF6\uFF09");
       incentiveMonths = civilEligible ? Math.min(collected, civilIncentiveMonths(incomeYear, start, collected)) : 0;
       if (civilEligible && incentiveMonths < collected) reasons.push(`\u7B2C 17 \u689D\u512A\u60E0\u81F3 2028-06-26\uFF0C\u672C\u5E74\u5EA6\u50C5 ${incentiveMonths} \u500B\u6708\u9069\u7528\uFF086 \u6708\u8996\u70BA\u6574\u6708\uFF09`);
     }
-    const uses43 = id === "general" || id === "publicLandlord" || id === "civilAgent" && (incentiveMonths < collected || R > 2e4);
-    if (uses43 && (id !== "publicLandlord" || R > 15e3)) pendingItems.push("43% \u70BA\u8CA1\u653F\u90E8 115.5.18 \u89E3\u91CB\u4EE4\u6240\u8FF0\u73FE\u884C\u6A19\u6E96\uFF0C115 \u5E74\u5EA6\u5C08\u5C6C\u516C\u544A\u672A\u78BA\u8A8D");
-    if (input.mode === "advanced" && !brackets) pendingItems.push(`\u6240\u5F97\u5E74\u5EA6 ${incomeYear} \u8AB2\u7A05\u7D1A\u8DDD\u5C1A\u672A\u767B\u9304`);
+    const uses43 = id === "general" || id === "publicLandlord" && R > 15e3 || id === "civilAgent" && (incentiveMonths < collected || R > 2e4);
+    if (uses43) pendingItems.push("43% \u70BA\u8CA1\u653F\u90E8 115.5.18 \u89E3\u91CB\u4EE4\u6240\u8FF0\u73FE\u884C\u6A19\u6E96\uFF0C115 \u5E74\u5EA6\u5C08\u5C6C\u516C\u544A\u672A\u78BA\u8A8D");
+    if (assumptions.length) pendingItems.push("\u8CC7\u683C\u8981\u4EF6\u63A1\u5047\u8A2D\uFF0C\u5F85\u78BA\u8A8D");
     const gross = Math.round(R * collected);
     const lost = Math.round(R * lostM);
     const taxable = taxableRental(id, R, collected, civilEligible, incentiveMonths);
-    const incomeTax = corporate ? 0 : input.mode === "advanced" && brackets ? incrementalIncomeTax(baseNet, taxable, brackets) : Math.round(taxable * rate);
-    const mgmt = Math.round(gross * Math.min(num(s.mgmtFeePct ?? 0, 100), 100) / 100);
-    const broker = Math.round(num(s.brokerFee ?? 0));
-    const other = Math.round(num(s.otherCost ?? 0));
-    const propertyTaxIncluded = s.propertyTax !== void 0 && s.propertyTax !== null;
-    const propertyTax = Math.round(num(s.propertyTax ?? 0));
+    const incomeTax = corporate ? 0 : input.mode === "advanced" ? incrementalIncomeTax(baseNet, taxable, brackets) : Math.round(taxable * rate);
+    const mgmt = Math.round(gross * (s.mgmtFeePct ?? 0) / 100);
+    const broker = Math.round(s.brokerFee ?? 0);
+    const other = Math.round(s.otherCost ?? 0);
+    const propertyTaxIncluded = s.propertyTax !== void 0;
+    const propertyTax = Math.round(s.propertyTax ?? 0);
     const notaryCost = master ? 0 : notaryActual;
     const sub = { repair: 0, insurance: 0, notary: 0, total: 0 };
-    if (social && applicable) {
+    const subsidyEligible = social && applicable && signed && R > 0 && plan !== "unconfirmed";
+    if (social && applicable && signed && R === 0) reasons.push("\u6708\u79DF 0 \u5143\uFF1A\u4E0D\u8A8D\u5B9A\u53EF\u53D6\u5F97\u88DC\u52A9");
+    if (subsidyEligible) {
+      if (collected === 0) reasons.push("\u5951\u7D04\u5DF2\u6210\u7ACB\u4F46\u5168\u5E74\u672A\u6536\u5230\u79DF\u91D1\uFF1A\u88DC\u52A9\u4ECD\u4EE5\u5BE6\u969B\u652F\u51FA\u8207\u8CC7\u683C\u6838\u5B9A\uFF0C\u8ACB\u5411\u696D\u8005\u78BA\u8A8D");
       const elder = input.tpeElderBonus && plan === "tpe-local" ? TPE_ELDER_BONUS : 0;
       if (year <= REPAIR_MAX_YEARS) sub.repair = Math.min(repairActual, repairCap(id, phase, tenant) + elder);
       else if (repairActual > 0) reasons.push("\u4FEE\u7E55\u734E\u52F5\u8CBB\u6700\u9577\u88DC\u52A9\u4E09\u5E74\uFF0C\u672C\u5E74\u5EA6\u81EA\u4ED8");
@@ -334,6 +413,7 @@ function compareSchemes(input) {
       name: SCHEME_NAME[id],
       applicable,
       reasons,
+      assumptions,
       status: pendingItems.length ? "pending" : "verified",
       pendingItems,
       contractMonths,
@@ -351,7 +431,7 @@ function compareSchemes(input) {
   });
 }
 function simpleCompare(args) {
-  const R = num(args.monthlyRent);
+  const R = args.monthlyRent;
   return compareSchemes({
     city: args.city,
     mode: "simple",
@@ -359,7 +439,7 @@ function simpleCompare(args) {
     schemes: {
       general: { monthlyRent: R },
       publicLandlord: { monthlyRent: R },
-      civilAgent: { monthlyRent: R, mgmtFeePct: args.civilFeePct ?? 0 },
+      civilAgent: { monthlyRent: R, ...args.civilFeePct !== void 0 ? { mgmtFeePct: args.civilFeePct } : {} },
       socialMaster: { monthlyRent: R },
       socialAgent: { monthlyRent: R }
     }
@@ -378,7 +458,6 @@ var EXAMPLES = {
       socialAgent: { monthlyRent: 25e3 }
     }
   },
-  // 社宅不一定最有利：稅率 5%、民間行情 32,000（空置 1 個月），社宅評定簽約 26,000
   socialNotBest: {
     city: "ntpc",
     mode: "simple",
@@ -392,7 +471,7 @@ var EXAMPLES = {
 };
 
 // src/legal-sources.ts
-var LEGAL_DATA_VERSION = "2026.11.28-2";
+var LEGAL_DATA_VERSION = "2026.11.28-3";
 var LEGAL_DATA_CHECKED_ON = "2026-11-28";
 var LEGAL_SOURCES = [
   {
@@ -560,6 +639,31 @@ var LEGAL_SOURCES = [
     confirmed: false,
     exceptions: "\u570B\u571F\u7F72\u9801\u9762\u9700 JavaScript\uFF0C\u672C\u6B21\u7121\u6CD5\u8B80\u53D6\u5167\u5BB9\uFF1B\u8981\u9EDE\u689D\u6587\u6539\u4EE5\u81FA\u5317\u5E02\u90FD\u767C\u5C40\u8F49\u8F09\u4E4B 114.8.27 \u767C\u5E03\u7248 PDF \u6838\u5C0D\u3002",
     summary: "\u5167\u653F\u90E8\u7248\u57F7\u884C\u8981\u9EDE\uFF08114.8.27 \u767C\u5E03\u751F\u6548\uFF09\u3002"
+  },
+  {
+    id: "tpe-operators-2026",
+    law: "\u81FA\u5317\u5E02\u653F\u5E9C\u90FD\u5E02\u767C\u5C55\u5C40 \u6700\u65B0\u6D88\u606F\uFF1A\u672C\u5E9C\u793E\u6703\u4F4F\u5B85\u5305\u79DF\u4EE3\u7BA1\u7B2C5\u671F\u8A08\u756B\u696D\u8005\u70BA\u4F55\uFF1F",
+    article: "\u696D\u8005\u540D\u55AE\uFF082026-05-29\uFF09",
+    url: "https://leasing-and-management.udd.gov.taipei/news/70",
+    effectiveFrom: "2026-05-29",
+    phase: "5",
+    cities: ["tpe"],
+    checkedOn: "2026-11-28",
+    confirmed: true,
+    exceptions: "\u81FA\u5317\u5E02\u5206\u5169\u985E\uFF1A\u5E02\u5E9C\u81EA\u8FA6\uFF083 \u5BB6\u79DF\u5C4B\u670D\u52D9\u4E8B\u696D\uFF09\u8207\u570B\u5BB6\u4F4F\u5B85\u53CA\u90FD\u5E02\u66F4\u65B0\u4E2D\u5FC3\u59D4\u8A17\u81FA\u5317\u5E02\u79DF\u8CC3\u516C\u6703\u8FA6\u7406\uFF0812 \u5BB6\uFF09\u3002\u900F\u904E\u5F8C\u8005\u52A0\u5165\u8005\u9015\u6D3D\u4F4F\u90FD\u4E2D\u5FC3\uFF0C\u9069\u7528\u4E2D\u592E\u7248\u3002\u5B89\u6536\u5BA2\u5408\u4F5C\u4E4B\u7C3D\u7D04\u696D\u8005\u5217\u65BC\u5F8C\u8005\uFF1B\u65B0\u5317\u5E02\u6848\u4EF6\u9069\u7528\u7248\u672C\u5C1A\u672A\u78BA\u8A8D\u3002",
+    summary: "\u81FA\u5317\u5E02\u7B2C 5 \u671F\u696D\u8005\u5206\u5E02\u5E9C\u81EA\u8FA6\u8207\u4F4F\u90FD\u4E2D\u5FC3\u59D4\u8A17\u5169\u985E\uFF1B\u5F8C\u8005\u5C6C\u4E2D\u592E\u7248\u3002"
+  },
+  {
+    id: "one-address-no-sublet",
+    law: "\u570B\u5BB6\u4F4F\u5B85\u53CA\u90FD\u5E02\u66F4\u65B0\u4E2D\u5FC3\u793E\u6703\u4F4F\u5B85\u5305\u79DF\u4EE3\u7BA1\uFF08\u4E2D\u592E\u7248\uFF09\u7B2C\u4E09\u671F\u81F3\u7B2C\u4E94\u671F\u8A08\u756B\u57F7\u884C\u8981\u9EDE",
+    article: "\u7B2C\u4E5D\u9EDE\u7B2C\u4E09\u6B3E\u7B2C 3 \u76EE",
+    url: "https://www.hurc.org.tw/hurc/docDetail?doc_id=1275&pid=81&uid=132",
+    phase: "3\u20135",
+    cities: ["all"],
+    checkedOn: "2026-11-28",
+    confirmed: true,
+    exceptions: "\u5167\u653F\u90E8\u7248\u8981\u9EDE\u540C\u65E8\uFF08\u570B\u571F\u7F72\u9801\u9762\u672C\u6B21\u7121\u6CD5\u8B80\u53D6\uFF0C\u4EE5\u4E2D\u592E\u7248\u539F\u6587\u70BA\u64DA\uFF09\u3002\u5408\u6CD5\u7368\u7ACB\u9580\u724C\u5957\u623F\u4ECD\u53EF\u4F9D\u8CC7\u683C\u8A55\u4F30\u3002",
+    summary: "\u61C9\u4EE5\u4E00\u9580\u724C\u70BA\u4E00\u79DF\u8CC3\u4F4F\u5B85\u51FA\u79DF\uFF0C\u4E0D\u5F97\u5206\u79DF\uFF1B\u5206\u79DF\u5957\u623F\u4E0D\u9069\u7528\u793E\u5B85\u5305\u79DF\u4EE3\u7BA1\u3002"
   }
 ];
 var findSource = (id) => LEGAL_SOURCES.find((s) => s.id === id);
@@ -568,6 +672,7 @@ export {
   BRACKETS_BY_INCOME_YEAR,
   CITY_NAME,
   CORE_VERSION,
+  CompareInputError,
   EXAMPLES,
   HOUSE_LAND_RULES,
   INCOME_TAX,
@@ -580,12 +685,15 @@ export {
   LEGAL_SOURCES,
   NOTARY_3Y_CAP,
   PARAMS_VERIFIED_ON,
+  PLANS_FOR_CITY,
+  PLAN_NAME,
   RATE_BRACKETS,
   REPAIR_MAX_YEARS,
   SCHEME_IDS,
   SCHEME_NAME,
   SOCIAL_RENT_CAP,
   SUBSIDY,
+  SUPPORTED_INCOME_YEARS,
   TAX_RULES,
   TENANT_LIMITS,
   TPE_ELDER_BONUS,
@@ -593,13 +701,11 @@ export {
   agentInsuranceStatus,
   civilIncentiveMonths,
   compareSchemes,
-  defaultPlan,
   findSource,
   incrementalIncomeTax,
   landPivot,
   marginalRate,
   notaryCap,
-  num,
   progressiveTax,
   repairCap,
   simpleCompare,

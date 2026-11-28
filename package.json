@@ -1,6 +1,6 @@
 {
   "name": "taiwan-landlord-tools",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "台灣房東出租方案試算核心 / Taiwan landlord rental-scheme calculator: income tax and annual net cash flow for ordinary letting, 公益出租人, private 包租代管, and social-housing 包租包管／代租代管, with a versioned legal-source registry.",
   "license": "MIT",
   "type": "module",

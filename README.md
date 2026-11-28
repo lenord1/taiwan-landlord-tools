@@ -22,7 +22,9 @@
 - 各方案可分別設定簽約租金、評定市場租金、起租月份、空置／欠租月數與管理成本。
 - 包租案由業者照約付租：房客欠租不減少房東收入。
 - 必要費用率只用來算課稅所得，不是現金支出；每項支出只扣一次。
-- 補助以實際支出為限、不超過上限；依中央版或雙北地方版判斷資格，不混用。
+- 補助以實際支出為限、不超過上限；依中央版或雙北地方版判斷資格，不混用；計畫版本未確認時補助不列入。
+- 一門牌一租賃住宅、不得分租：分租套房不適用社宅方案。
+- 所有入口先做完整 runtime 驗證，不合法輸入拋出 `CompareInputError`。
 - 公證費依實際辦理年度、租期與三年內已申領額度計算。
 - 只適用自然人房東；法人房東不提供結果。
 - 每項法規數字在 `src/legal-sources.ts` 登錄官方來源、查核日、是否已確認；用到未確認參數的結果標示 `status: "pending"`。
@@ -62,7 +64,7 @@ node skills/taiwan-landlord-calculator/scripts/calculate.mjs '{"city":"tpe","mod
 
 A calculation core for Taiwanese landlords (Taipei and New Taipei) plus an Agent Skill. It compares the **incremental individual income tax** and **annual net cash flow** of five letting schemes: ordinary letting, 公益出租人 (Housing Act Art. 15), private master-lease / property management (Rental Housing Act Art. 17), and social-housing master lease / managed letting (Housing Act Art. 23).
 
-Key rules: each scheme takes its own contract rent, assessed market rent, start month, vacancy and arrears months; statutory expense ratios only affect taxable income, never cash; subsidies are capped by actual spending and checked per programme version (central vs. Taipei / New Taipei local); natural-person landlords only. Every legal figure is recorded in `src/legal-sources.ts` with its official source, check date and confirmation status; results that rely on unconfirmed figures carry `status: "pending"`.
+Key rules: each scheme takes its own contract rent, assessed market rent, start month, vacancy and arrears months; statutory expense ratios only affect taxable income, never cash; subsidies are capped by actual spending and only counted once the programme version (central vs. Taipei / New Taipei local) is confirmed; sublet rooms are ineligible for social housing; every entry point runs strict runtime validation and throws `CompareInputError` on bad input; natural-person landlords only. Every legal figure is recorded in `src/legal-sources.ts` with its official source, check date and confirmation status; results that rely on unconfirmed figures carry `status: "pending"`.
 
 ```bash
 npm install && npm run build && npm test

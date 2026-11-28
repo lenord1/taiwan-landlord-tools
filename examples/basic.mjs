@@ -7,6 +7,7 @@ const results = compareSchemes({
   baseNetIncome: 900000,
   phase: 5,
   tenantType: "general",
+  planVersion: "central",
   contractYear: 1,
   repair: 6000,
   insurance: 3000,

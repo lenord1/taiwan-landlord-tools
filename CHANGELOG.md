@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — 2026-11-28（未發布）
+- 完整 runtime 驗證：`compareSchemes`、`simpleCompare`、CLI 共用 `validateCompareInput`，不合法輸入拋出 `CompareInputError`，不再靜默轉 0。
+- 必填：simple 的 `marginalRate`、advanced 的 `baseNetIncome`、各方案 `monthlyRent`；拒絕未知欄位、列舉值、方案名稱、未登錄所得年度、非整數月份與年限。
+- 計畫版本預設 `unconfirmed`（補助不列入淨現金流）；新增縣市×版本合法組合 `PLANS_FOR_CITY`。
+- 分租套房：一門牌一租賃住宅不得分租，社宅方案不適用。
+- 契約未成立（`contractSigned:false`）與月租 0 元不認定補助；未提供資格要件列為 `assumptions` 並標示 pending。
+- 法規資料版本 2026.11.28-3：新增臺北市第 5 期業者公告、中央版第九點第三款。
+
 ## 0.2.0 — 2026-11-28（未發布）
 - 法規資料版本 2026.11.28-2：新增財政部 115.5.18 解釋令（43% 暫估）、115 年度級距官方公告頁、住都中心中央版、臺北市與新北市地方版、財政部稅務入口網第 17 條說明。
 - 計畫版本（中央版／臺北地方版／新北地方版）分開處理，代租保險補助依版本判斷。

@@ -15,12 +15,12 @@ description: Compare annual net cash flow and Taiwan income tax for renting out 
    - 每個要比較的方案的**簽約**月租金；不同方案租金可能不同，不要預設相同。社宅可另給評定市場租金 `assessedRent`。
    - 起租月份 `startMonth`、空置 `vacancyMonths`、欠租 `arrearsMonths`（包租案業者照約付租，不影響房東收入）。
    - 稅率資訊：簡易模式給邊際稅率（5/12/20/30/40%）；進階模式給「不含本次租金的綜合所得淨額」。
-   - 有要比較社宅時：計畫版本（`tpe-local`／`ntpc-local`／`central`，預設依縣市取地方版）、期別（預設第五期）、承租戶身分、物件類型（整層／合法獨立套房／分租套房）、契約第幾年，以及本年度實際修繕、保險、公證費與三年內已申領公證補助。
+   - 有要比較社宅時：計畫版本（`central`／`tpe-local`／`ntpc-local`／`unconfirmed`，預設 `unconfirmed`＝補助不列入；臺北不可選新北地方版，反之亦然；不知道就問使用者或請其向承辦業者確認，不要猜）、期別（預設第五期）、承租戶身分、物件類型（整層／獨立門牌套房／分租套房；分租套房不適用社宅）、契約第幾年，以及本年度實際修繕、保險、公證費與三年內已申領公證補助。
 2. **檢查資格**（見 references）：
    - 公益出租人：房客須享租金補貼。
    - 民間包租代管：須委託合格業者且租期一年以上；不得與住宅法優惠重複。
    - 社宅：月租不得超過臺北 39,000、新北 35,000。
-3. **驗證並執行計算**（`calculate.mjs` 會先執行 `validateCompareInput`，有錯誤時不輸出結果）：
+3. **驗證並執行計算**（`calculate.mjs` 會先執行 `validateCompareInput`，有錯誤時不輸出結果；必填：`city`、`mode`、simple 的 `marginalRate` 或 advanced 的 `baseNetIncome`、每個方案的 `monthlyRent`）：
    ```bash
    node scripts/calculate.mjs '<JSON>'
    ```
@@ -29,7 +29,7 @@ description: Compare annual net cash flow and Taiwan income tax for renting out 
    {"city":"ntpc","mode":"simple","marginalRate":0.12,
     "schemes":{"general":{"monthlyRent":25000},"socialMaster":{"monthlyRent":25000}}}
    ```
-4. **回報結果**：逐方案列出年租金、課稅所得、綜所稅增額、支出、可核銷補助、年度淨現金流；`status: "pending"` 的結果必須明確告知含待查證參數及其項目（`pendingItems`）。
+4. **回報結果**：`assumptions` 非空時須告知使用者哪些資格是假設的；逐方案列出年租金、課稅所得、綜所稅增額、支出、可核銷補助、年度淨現金流；`status: "pending"` 的結果必須明確告知含待查證參數及其項目（`pendingItems`）。
 5. **說明限制**：必要費用率不是現金支出；補助以實際支出為限；未考量其他扣除額與稅額抵減的連動；實際以國稅局核定與正式契約為準。
 
 ## 不要做的事
