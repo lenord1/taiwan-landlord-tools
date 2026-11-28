@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 — 2026-11-28（未發布）
+## 0.3.0 — 2026-11-28（未發布；法規資料 2026.11.28-4：經營者確認雙北案件屬中央版）
 - 完整 runtime 驗證：`compareSchemes`、`simpleCompare`、CLI 共用 `validateCompareInput`，不合法輸入拋出 `CompareInputError`，不再靜默轉 0。
 - 必填：simple 的 `marginalRate`、advanced 的 `baseNetIncome`、各方案 `monthlyRent`；拒絕未知欄位、列舉值、方案名稱、未登錄所得年度、非整數月份與年限。
 - 計畫版本預設 `unconfirmed`（補助不列入淨現金流）；新增縣市×版本合法組合 `PLANS_FOR_CITY`。

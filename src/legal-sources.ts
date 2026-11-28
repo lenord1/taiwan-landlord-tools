@@ -4,7 +4,7 @@
 // 本檔同步輸出到開源專案 taiwan-landlord-tools（scripts/export-oss.mjs）。
 
 /** 法規資料版本：任何法規數字或來源變動時更新（YYYY.MM.DD-序號），並記入 CHANGELOG */
-export const LEGAL_DATA_VERSION = "2026.11.28-3";
+export const LEGAL_DATA_VERSION = "2026.11.28-4";
 export const LEGAL_DATA_CHECKED_ON = "2026-11-28";
 
 export type LegalSource = {
@@ -202,7 +202,7 @@ export const LEGAL_SOURCES: LegalSource[] = [
     cities: ["tpe"],
     checkedOn: "2026-11-28",
     confirmed: true,
-    exceptions: "臺北市分兩類：市府自辦（3 家租屋服務事業）與國家住宅及都市更新中心委託臺北市租賃公會辦理（12 家）。透過後者加入者逕洽住都中心，適用中央版。安收客合作之簽約業者列於後者；新北市案件適用版本尚未確認。",
+    exceptions: "臺北市分兩類：市府自辦（3 家租屋服務事業）與國家住宅及都市更新中心委託臺北市租賃公會辦理（12 家）。透過後者加入者逕洽住都中心，適用中央版。網站經營者 2026-11-28 確認：其協助之臺北市、新北市社宅案件均屬中央版（新北部分為經營者確認，非官方公告）。",
     summary: "臺北市第 5 期業者分市府自辦與住都中心委託兩類；後者屬中央版。",
   },
   {
